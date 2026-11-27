@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Bunny Jump</title>
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#cfeefb;
+    font-family:"Baloo 2","Comic Sans MS","Segoe UI Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vmin;z-index:5}
+  .hidden{display:none!important}
+  h1{margin:0;font-size:min(13vmin,90px);color:#ff7fa8;text-shadow:0 0.6vmin 0 #fff,0 1vmin 2vmin rgba(0,0,0,.08);letter-spacing:1px}
+  .btns{display:flex;gap:4vmin;flex-wrap:wrap;justify-content:center}
+  .big{border:none;border-radius:6vmin;padding:4vmin 6vmin;min-width:min(40vmin,300px);min-height:22vmin;
+    font:inherit;font-size:min(7vmin,46px);font-weight:800;color:#fff;cursor:pointer;
+    box-shadow:0 1.4vmin 0 rgba(0,0,0,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vmin}
+  .big:active{transform:translateY(1vmin);box-shadow:0 0.4vmin 0 rgba(0,0,0,.12)}
+  .big .ico{font-size:min(12vmin,80px);line-height:1}
+  #btnTap{background:#7fc8f8}
+  #btnReal{background:#8fd694}
+  .topbar{position:fixed;top:max(1.5vmin,env(safe-area-inset-top));right:1.5vmin;display:flex;gap:1.5vmin;z-index:20}
+  .small{border:none;border-radius:3vmin;background:rgba(255,255,255,.85);font:inherit;font-weight:800;color:#6b6b8a;
+    font-size:min(4.2vmin,26px);min-width:12vmin;min-height:12vmin;padding:0 2vmin;cursor:pointer;box-shadow:0 .6vmin 0 rgba(0,0,0,.08)}
+  .small.off{opacity:.45}
+  #parent{position:fixed;left:1.5vmin;bottom:max(1.5vmin,env(safe-area-inset-bottom));z-index:20;background:rgba(255,255,255,.75);
+    border-radius:2.5vmin;padding:1vmin 2vmin;font-size:min(3.2vmin,18px);color:#6b6b8a;font-weight:700;line-height:1.35}
+  #home{position:fixed;left:1.5vmin;top:max(1.5vmin,env(safe-area-inset-top));z-index:20}
+  #msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;background:#fff;border-radius:5vmin;
+    padding:5vmin 6vmin;max-width:80vw;text-align:center;font-size:min(5.5vmin,34px);color:#5a5a7a;font-weight:700;
+    box-shadow:0 2vmin 5vmin rgba(0,0,0,.12)}
+  #msg button{margin-top:3vmin}
+  #cam{position:fixed;right:1.5vmin;bottom:max(1.5vmin,env(safe-area-inset-bottom));width:min(30vmin,220px);aspect-ratio:4/3;
+    border-radius:3vmin;overflow:hidden;z-index:15;border:1vmin solid #fff;background:#eee;box-shadow:0 1vmin 3vmin rgba(0,0,0,.15)}
+  #cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  #camDot{position:absolute;left:1.2vmin;top:1.2vmin;width:2.4vmin;height:2.4vmin;border-radius:50%;background:#bbb;z-index:2}
+  .sub{font-size:min(4vmin,24px);color:#6b6b8a;font-weight:700;text-align:center;max-width:90vw}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="topbar">
+  <button class="small" id="btnLang" aria-label="language">EN</button>
+  <button class="small" id="btnVoice" aria-label="voice">🗣️</button>
+  <button class="small" id="btnSound" aria-label="sound">🔊</button>
+</div>
+<button class="small hidden" id="home" aria-label="home">🏠</button>
+<div id="parent">Jumps: <span id="pJumps">0</span> · Stars: <span id="pStars">0</span><br><span id="pMode">—</span></div>
+
+<div class="screen" id="start">
+  <h1 id="title">Bunny Jump</h1>
+  <div class="btns">
+    <button class="big" id="btnTap"><span class="ico">👆</span><span id="lblTap">TAP</span></button>
+    <button class="big" id="btnReal"><span class="ico">🦘</span><span id="lblReal">REAL JUMP</span></button>
+  </div>
+  <div class="sub" id="startSub">Grown-up: “Real Jump” uses the camera. Video stays on this device.</div>
+</div>
+
+<div id="msg" class="hidden"><div id="msgText"></div><button class="big" id="msgBtn" style="min-height:14vmin;background:#7fc8f8">OK</button></div>
+<div id="cam" class="hidden"><div id="camDot"></div><video id="video" playsinline muted autoplay></video><canvas id="camOverlay"></canvas></div>
+
+<script>
+(() => {
+'use strict';
+// ---------- words ----------
+const WORDS = {
+  en:{title:'Bunny Jump',tap:'TAP',real:'REAL JUMP',jump:'JUMP!',great:'GREAT!',yay:'YAY!',still:'STAND STILL',ready:'READY',go:'GO!',
+      sub:'Grown-up: “Real Jump” uses the camera. Video stays on this device.',
+      camFail:'The camera did not start. Let’s play with TAP!', loading:'Getting the camera ready…',
+      step:'Step back so your whole body is in the camera', jumps:'Jumps', stars:'Stars', modeTap:'Mode: tap', modeReal:'Mode: real jump (tap also works)', speak:{jump:'Jump!',great:'Great jumping!',go:'Go!',still:'Stand still'}},
+  ar:{title:'قفز الأرنب',tap:'اضغط',real:'اقفز حقيقي',jump:'!اقفز',great:'!رائع',yay:'!يااي',still:'قف ثابتاً',ready:'استعد',go:'!انطلق',
+      sub:'للأهل: «اقفز حقيقي» يستخدم الكاميرا. الفيديو يبقى على هذا الجهاز.',
+      camFail:'لم تعمل الكاميرا. لنلعب بالضغط!', loading:'نجهّز الكاميرا…',
+      step:'ارجع للخلف حتى يظهر جسمك كله', jumps:'قفزات', stars:'نجوم', modeTap:'الوضع: ضغط', modeReal:'الوضع: قفز حقيقي (الضغط يعمل أيضاً)', speak:{jump:'اقفز',great:'قفز رائع',go:'انطلق',still:'قف ثابتاً'}}
+};
+const qs = new URLSearchParams(location.search + '&' + location.hash.slice(1));
+let lang = localStorage.getItem('bj_lang') || 'en';
+let soundOn = localStorage.getItem('bj_sound') !== '0';
+let voiceOn = localStorage.getItem('bj_voice') !== '0';
+const $ = id => document.getElementById(id);
+const W = () => WORDS[lang];
+
+function applyLang(){
+  $('btnLang').textContent = lang === 'en' ? 'EN' : 'ع';
+  $('title').textContent = W().title; $('lblTap').textContent = W().tap; $('lblReal').textContent = W().real;
+  $('startSub').textContent = W().sub; document.documentElement.dir = 'ltr';
+  updateParent();
+}
+function updateToggles(){
+  $('btnSound').textContent = soundOn ? '🔊' : '🔇'; $('btnSound').classList.toggle('off', !soundOn);
+  $('btnVoice').classList.toggle('off', !voiceOn);
+}
+
+// ---------- audio (soft, quiet) ----------
+let ac = null, master = null;
+function audio(){
+  if (!ac) { try { ac = new (window.AudioContext||window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.18; master.connect(ac.destination);} catch(e){ ac=null; } }
+  if (ac && ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function tone(freq, dur, type='sine', when=0, vol=1, slideTo=null){
+  if (!soundOn || !audio()) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+}
+const sfx = {
+  jump(){ tone(420, .22, 'sine', 0, .8, 760); },
+  star(){ tone(880, .15, 'triangle', 0, .6); tone(1320, .2, 'triangle', .08, .5); },
+  bump(){ tone(220, .18, 'sine', 0, .5, 160); },
+  party(){ [523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',i*.12,.55)); },
+  tick(){ tone(600,.1,'sine',0,.4); }
+};
+let lastSpeak = 0;
+function speak(key, force){
+  if (!voiceOn || !('speechSynthesis' in window)) return;
+  const now = performance.now(); if (!force && now - lastSpeak < 1500) return; lastSpeak = now;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(W().speak[key]);
+    u.lang = lang === 'ar' ? 'ar-SA' : 'en-US'; u.rate = 0.9; u.pitch = 1.25; u.volume = 0.9; speechSynthesis.speak(u); } catch(e){}
+}
+
+// ---------- canvas ----------
+const cv = $('game'), ctx = cv.getContext('2d');
+let VW=0, VH=0, DPR=1, U=1, groundY=0;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2); VW = innerWidth; VH = innerHeight;
+  cv.width = VW*DPR; cv.height = VH*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
+  U = Math.min(VW, VH) / 100; groundY = VH * (VW > VH ? 0.78 : 0.72);
+}
+addEventListener('resize', resize); resize();
+
+// ---------- state ----------
+const S = {
+  mode:'menu', t:0, speed:0, jumps:0, stars:0, goodStreak:0, cleared:0, bumps:0,
+  bunny:{x:0,y:0,vy:0,onGround:true,squash:0,bump:0,blink:0},
+  obstacles:[], particles:[], floaters:[], spawnIn:2.5, cueShown:0, party:0, scroll:0,
+  real:false, calib:null, banner:null
+};
+const OB_TYPES = ['log','puddle','flower','mushroom','rock'];
+
+function resetGame(){
+  S.t=0; S.speed=18; S.obstacles=[]; S.particles=[]; S.floaters=[]; S.spawnIn=2.2; S.goodStreak=0; S.party=0; S.cleared=0;
+  S.bunny.y=0; S.bunny.vy=0; S.bunny.onGround=true;
+}
+function updateParent(){
+  $('pJumps').textContent = S.jumps; $('pStars').textContent = S.stars;
+  $('parent').firstChild.textContent = W().jumps + ': ';
+  $('pMode').textContent = S.mode==='menu' ? '' : (S.real ? W().modeReal : W().modeTap);
+}
+
+function jump(source){
+  if (S.mode !== 'play') return;
+  const b = S.bunny;
+  if (!b.onGround) return;
+  b.vy = 95; b.onGround = false; b.squash = -0.25;
+  S.jumps++; updateParent(); sfx.jump();
+  for (let i=0;i<6;i++) S.particles.push({x:bunnyX(), y:groundY, vx:(Math.random()-.5)*30, vy:Math.random()*15+5, life:.6, c:'#c9f0c0', r:1.2});
+  if (source === 'body') { S.floaters.push({text:'⭐', x:bunnyX(), y:groundY - 30*U, life:1}); }
+}
+const bunnyX = () => VW * (VW > VH ? 0.22 : 0.25);
+
+// ---------- input ----------
+function onTap(e){
+  if (S.mode !== 'play') return;
+  if (e.target.closest && e.target.closest('button,#cam')) return;
+  e.preventDefault(); audio(); jump('tap');
+}
+cv.addEventListener('pointerdown', onTap);
+addEventListener('keydown', e => { if (e.code==='Space' || e.code==='ArrowUp' || e.code==='Enter'){ e.preventDefault(); audio(); jump('key'); } });
+
+$('btnSound').onclick = () => { soundOn = !soundOn; localStorage.setItem('bj_sound', soundOn?'1':'0'); updateToggles(); if (soundOn) sfx.tick(); };
+$('btnVoice').onclick = () => { voiceOn = !voiceOn; localStorage.setItem('bj_voice', voiceOn?'1':'0'); updateToggles(); if (voiceOn) speak('jump', true); else if (window.speechSynthesis) speechSynthesis.cancel(); };
+$('btnLang').onclick = () => { lang = lang==='en'?'ar':'en'; localStorage.setItem('bj_lang', lang); applyLang(); };
+$('btnTap').onclick = () => { audio(); startPlay(false); };
+$('btnReal').onclick = () => { audio(); startReal(); };
+$('home').onclick = () => goMenu();
+$('msgBtn').onclick = () => { $('msg').classList.add('hidden'); if (msgCb) { const c=msgCb; msgCb=null; c(); } };
+let msgCb = null;
+function showMsg(text, cb, btn=true){ $('msgText').textContent = text; $('msgBtn').classList.toggle('hidden', !btn); $('msg').classList.remove('hidden'); msgCb = cb||null; }
+function hideMsg(){ $('msg').classList.add('hidden'); msgCb = null; }
+
+function goMenu(){
+  S.mode='menu'; S.real=false; stopCamera(); hideMsg();
+  $('start').classList.remove('hidden'); $('home').classList.add('hidden'); updateParent();
+}
+function startPlay(real){
+  S.real = real; resetGame(); S.mode='play';
+  $('start').classList.add('hidden'); $('home').classList.remove('hidden'); updateParent();
+  S.banner = {text:W().go, life:1.4}; speak('go', true);
+}
+
+// ---------- camera / pose ----------
+let stream=null, landmarker=null, poseLoop=null, lastVideoTime=-1;
+const P = {baseHip:null, baseSh:null, torso:null, samples:[], lastJump:0, hist:[], state:'idle', seen:false};
+function stopCamera(){
+  if (poseLoop) cancelAnimationFrame(poseLoop); poseLoop=null;
+  if (stream) stream.getTracks().forEach(t=>t.stop()); stream=null;
+  $('cam').classList.add('hidden'); S.calib=null;
+}
+async function startReal(){
+  $('start').classList.add('hidden'); $('home').classList.remove('hidden');
+  showMsg(W().loading, null, false);
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera api');
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}}, audio:false});
+    const v = $('video'); v.srcObject = stream; await v.play().catch(()=>{});
+    $('cam').classList.remove('hidden');
+    if (!landmarker) {
+      const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+      const files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+      const opts = (delegate) => ({ baseOptions:{ modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate },
+        runningMode:'VIDEO', numPoses:1, minPoseDetectionConfidence:0.5, minTrackingConfidence:0.5 });
+      try { landmarker = await vision.PoseLandmarker.createFromOptions(files, opts('GPU')); }
+      catch(e){ landmarker = await vision.PoseLandmarker.createFromOptions(files, opts('CPU')); }
+    }
+    hideMsg();
+    startPlay(true);
+    S.mode = 'calib'; S.banner = null; S.calib = {phase:'still', t:0, count:3, tries:0}; P.samples=[]; P.baseHip=null;
+    speak('still', true);
+    poseTick();
+  } catch(err) {
+    console.warn('Real jump unavailable:', err);
+    stopCamera();
+    showMsg(W().camFail, () => startPlay(false));
+  }
+}
+function poseTick(){
+  poseLoop = requestAnimationFrame(poseTick);
+  const v = $('video'); if (!landmarker || v.readyState < 2) return;
+  if (v.currentTime === lastVideoTime) return; lastVideoTime = v.currentTime;
+  let res; try { res = landmarker.detectForVideo(v, performance.now()); } catch(e){ return; }
+  const lm = res && res.landmarks && res.landmarks[0];
+  drawCamOverlay(lm);
+  if (!lm) { P.seen=false; $('camDot').style.background='#f4a6a6'; return; }
+  const vis = i => (lm[i].visibility ?? 1) > 0.5;
+  if (!(vis(11)&&vis(12)&&vis(23)&&vis(24))) { P.seen=false; $('camDot').style.background='#f6d48a'; return; }
+  P.seen=true; $('camDot').style.background='#8fd694';
+  const sh = (lm[11].y + lm[12].y)/2, hip = (lm[23].y + lm[24].y)/2, torso = Math.abs(hip - sh);
+  const now = performance.now();
+  if (S.mode === 'calib' && S.calib && S.calib.phase === 'still') { P.samples.push({sh,hip,torso}); return; }
+  if (S.mode !== 'play') return;
+  if (P.baseHip == null) { // late calibration: wait for ~20 steady frames
+    P.samples.push({sh,hip,torso}); if (P.samples.length > 20) P.samples.shift();
+    if (P.samples.length === 20) { const ys=P.samples.map(q=>q.hip), spread=Math.max(...ys)-Math.min(...ys);
+      if (spread < 0.25*torso) { const avg=k=>P.samples.reduce((a,b)=>a+b[k],0)/20; P.baseHip=avg('hip'); P.baseSh=avg('sh'); P.torso=Math.max(avg('torso'),0.05); P.state='idle'; P.hist=[]; } }
+    return;
+  }
+  // body center rises (y gets smaller). Use both hips and shoulders so a bend or arm wave does not count.
+  const riseHip = (P.baseHip - hip) / P.torso, riseSh = (P.baseSh - sh) / P.torso;
+  P.hist.push({t:now, hip}); while (P.hist.length && now - P.hist[0].t > 350) P.hist.shift();
+  const fastRise = P.hist.length > 2 && (P.hist[0].hip - hip) / P.torso > 0.12;
+  if (P.state === 'idle') {
+    if (riseHip > 0.18 && riseSh > 0.14 && fastRise && now - P.lastJump > 550) { P.state='air'; P.lastJump=now; jump('body'); }
+    else if (Math.abs(riseHip) < 0.08) { // slowly follow the child if they drift closer/farther
+      P.baseHip += (hip - P.baseHip)*0.02; P.baseSh += (sh - P.baseSh)*0.02; P.torso += (torso - P.torso)*0.02;
+    }
+  } else if (P.state === 'air') {
+    if (riseHip < 0.08 || now - P.lastJump > 1500) P.state = 'idle';
+  }
+}
+function finishCalib(){
+  const s = P.samples.slice(-20);
+  if (s.length < 5) { // could not see the body
+    const tries = (S.calib.tries||0) + 1;
+    if (tries < 3) { S.calib = {phase:'still', t:0, count:3, tries}; P.samples=[]; return; }
+    // after 3 tries: play anyway (tap works); real jumps start once the camera sees the whole body
+    S.calib=null; S.mode='play'; P.samples=[]; S.banner={text:W().go, life:1.4}; speak('go', true); return;
+  }
+  const avg = k => s.reduce((a,b)=>a+b[k],0)/s.length;
+  P.baseHip = avg('hip'); P.baseSh = avg('sh'); P.torso = Math.max(avg('torso'), 0.05); P.state='idle'; P.hist=[];
+  S.calib=null; S.mode='play'; S.banner={text:W().go, life:1.4}; speak('go', true); sfx.party();
+}
+function drawCamOverlay(lm){
+  const c = $('camOverlay'), x = c.getContext('2d'); c.width = 160; c.height = 120; x.clearRect(0,0,160,120);
+  if (!lm) return; x.fillStyle = '#ffd1e0';
+  [0,11,12,23,24,25,26,27,28].forEach(i => { x.beginPath(); x.arc(lm[i].x*160, lm[i].y*120, 3, 0, 7); x.fill(); });
+}
+
+// ---------- drawing helpers ----------
+function circle(x,y,r,fill){ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=fill; ctx.fill(); }
+function ellipse(x,y,rx,ry,fill,rot=0){ ctx.beginPath(); ctx.ellipse(x,y,rx,ry,rot,0,Math.PI*2); ctx.fillStyle=fill; ctx.fill(); }
+function cloud(x,y,s){ ctx.globalAlpha=.95; circle(x,y,8*s,'#fff'); circle(x+9*s,y-4*s,10*s,'#fff'); circle(x+20*s,y,8*s,'#fff'); ellipse(x+10*s,y+4*s,18*s,6*s,'#fff'); ctx.globalAlpha=1; }
+
+function drawBackground(dt){
+  const g = ctx.createLinearGradient(0,0,0,groundY); g.addColorStop(0,'#bfe6fb'); g.addColorStop(1,'#eaf7ff');
+  ctx.fillStyle=g; ctx.fillRect(0,0,VW,VH);
+  // sun with gentle smile
+  const sx = VW*0.84, sy = VH*0.16, sr = 9*U;
+  circle(sx,sy,sr*1.5,'rgba(255,236,150,.35)'); circle(sx,sy,sr,'#ffe58a');
+  circle(sx-sr*.35,sy-sr*.1,sr*.09,'#c99a3a'); circle(sx+sr*.35,sy-sr*.1,sr*.09,'#c99a3a');
+  ctx.beginPath(); ctx.arc(sx,sy+sr*.1,sr*.35,0.2*Math.PI,0.8*Math.PI); ctx.strokeStyle='#c99a3a'; ctx.lineWidth=sr*.07; ctx.lineCap='round'; ctx.stroke();
+  // clouds (slow parallax)
+  const off = S.scroll*0.05;
+  for (let i=0;i<4;i++){ const w = VW+60*U; const x = ((i*w/4 - off) % w + w) % w - 30*U; cloud(x, VH*(0.12+0.07*(i%2)), U*(0.5+0.12*(i%3))); }
+  // hills
+  const hillOff = S.scroll*0.25;
+  for (let layer=0; layer<2; layer++){
+    ctx.beginPath(); ctx.moveTo(0, groundY);
+    const amp = layer? 7*U : 11*U, base = groundY - (layer? 6*U : 14*U), wl = layer? 60*U : 90*U, o = hillOff*(layer?1.6:1);
+    for (let x=0; x<=VW+10; x+=10) ctx.lineTo(x, base - amp*(0.6+0.4*Math.sin((x+o)/wl*2*Math.PI)));
+    ctx.lineTo(VW, groundY); ctx.closePath(); ctx.fillStyle = layer? '#bfe8b0' : '#d6f0c8'; ctx.fill();
+  }
+  // ground
+  ctx.fillStyle='#a8dc96'; ctx.fillRect(0,groundY,VW,VH-groundY);
+  ctx.fillStyle='#98d085'; ctx.fillRect(0,groundY,VW,1.2*U);
+  // little grass tufts / dots moving with ground
+  const go = S.scroll % (14*U);
+  ctx.fillStyle='#8cc77a';
+  for (let x=-go; x<VW+14*U; x+=14*U){ ellipse(x, groundY+6*U, 2*U, .8*U, '#8cc77a'); ellipse(x+7*U, groundY+12*U, 1.6*U, .6*U, '#93cc80'); }
+}
+
+function drawBunny(){
+  const b = S.bunny, s = 1.0*U, x = bunnyX(), y = groundY - b.y*U;
+  const sq = b.squash, sxk = 1 - sq*0.6, syk = 1 + sq;
+  // shadow
+  const sh = Math.max(.3, 1 - b.y/60);
+  ellipse(x, groundY+1*U, 9*s*sh, 2*s*sh, 'rgba(0,0,0,.08)');
+  ctx.save(); ctx.translate(x, y); ctx.scale(sxk, syk);
+  if (b.bump>0) ctx.rotate(Math.sin(b.bump*20)*0.08);
+  const body='#fffaf5', pink='#ffc4d6', line='#e9d6cf';
+  // ears
+  const earWob = b.onGround ? Math.sin(S.t*3)*0.05 : -0.25;
+  ctx.save(); ctx.translate(-4*s,-19*s); ctx.rotate(-0.15+earWob); ellipse(0,-7*s,3.2*s,8.5*s,body); ellipse(0,-7*s,1.7*s,6*s,pink); ctx.restore();
+  ctx.save(); ctx.translate(4*s,-19*s); ctx.rotate(0.15-earWob); ellipse(0,-7*s,3.2*s,8.5*s,body); ellipse(0,-7*s,1.7*s,6*s,pink); ctx.restore();
+  // feet
+  ellipse(-5*s,-1.5*s,4*s,2.2*s,body); ellipse(5*s,-1.5*s,4*s,2.2*s,body);
+  // body
+  ctx.beginPath(); ctx.ellipse(0,-10*s,11*s,10.5*s,0,0,Math.PI*2); ctx.fillStyle=body; ctx.fill(); ctx.lineWidth=.5*s; ctx.strokeStyle=line; ctx.stroke();
+  ellipse(0,-6*s,6*s,5*s,'#fff');
+  // tail
+  circle(-10.5*s,-6*s,2.6*s,'#fff');
+  // eyes (big, blink)
+  const blink = (S.t % 4) < 0.12;
+  if (blink){ ctx.strokeStyle='#4a3f55'; ctx.lineWidth=.8*s; ctx.beginPath(); ctx.moveTo(-6*s,-12*s); ctx.lineTo(-2.5*s,-12*s); ctx.moveTo(2.5*s,-12*s); ctx.lineTo(6*s,-12*s); ctx.stroke(); }
+  else { [-4.2,4.2].forEach(ex => { circle(ex*s,-12*s,2.6*s,'#4a3f55'); circle(ex*s+.9*s,-13*s,1*s,'#fff'); circle(ex*s-.6*s,-11.2*s,.45*s,'#fff'); }); }
+  // cheeks
+  ellipse(-7*s,-8.5*s,2*s,1.2*s,'rgba(255,170,190,.6)'); ellipse(7*s,-8.5*s,2*s,1.2*s,'rgba(255,170,190,.6)');
+  // nose + mouth
+  ellipse(0,-9.6*s,1*s,.7*s,'#ff9db8');
+  ctx.strokeStyle='#8a6f7a'; ctx.lineWidth=.5*s; ctx.lineCap='round';
+  ctx.beginPath(); ctx.arc(-1*s,-8.6*s,1*s,0,Math.PI); ctx.arc(1*s,-8.6*s,1*s,0,Math.PI); ctx.stroke();
+  ctx.restore();
+}
+
+function drawObstacle(o){
+  const s = U, x = o.x, y = groundY;
+  switch(o.type){
+    case 'log':
+      ctx.fillStyle='#d9a877'; roundRect(x-7*s,y-7*s,14*s,7*s,3*s); ellipse(x+7*s,y-3.5*s,2.2*s,3.5*s,'#f0cfa3');
+      ctx.strokeStyle='#c99466'; ctx.lineWidth=.4*s; ctx.beginPath(); ctx.ellipse(x+7*s,y-3.5*s,1*s,1.8*s,0,0,7); ctx.stroke();
+      circle(x-2*s,y-7.2*s,1.2*s,'#9bd88a'); break;
+    case 'puddle':
+      ellipse(x,y-0.6*s,9*s,2.2*s,'#9fd6f5'); ellipse(x-3*s,y-1*s,2.5*s,.6*s,'rgba(255,255,255,.7)'); break;
+    case 'flower':
+      ctx.strokeStyle='#7fbf6a'; ctx.lineWidth=1*s; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,y-8*s); ctx.stroke();
+      ellipse(x+2*s,y-3*s,2*s,1*s,'#8fd07a',-0.5);
+      for (let i=0;i<5;i++){ const a=i/5*Math.PI*2 + S.t*0.5; circle(x+Math.cos(a)*2.4*s, y-9*s+Math.sin(a)*2.4*s, 1.8*s, '#ffb3cf'); }
+      circle(x,y-9*s,1.5*s,'#ffe38a'); break;
+    case 'mushroom':
+      ctx.fillStyle='#fff3e6'; roundRect(x-2*s,y-5*s,4*s,5*s,1.5*s);
+      ctx.beginPath(); ctx.ellipse(x,y-5*s,6*s,4.5*s,0,Math.PI,0); ctx.fillStyle='#ff9e9e'; ctx.fill();
+      circle(x-2.5*s,y-7*s,1*s,'#fff'); circle(x+2*s,y-8*s,.9*s,'#fff'); circle(x+3.6*s,y-5.8*s,.7*s,'#fff');
+      circle(x-.8*s,y-2.8*s,.35*s,'#6b5a5a'); circle(x+.8*s,y-2.8*s,.35*s,'#6b5a5a'); break;
+    case 'rock':
+      ellipse(x,y-3*s,6*s,3.6*s,'#cfd3dc'); ellipse(x-1.5*s,y-4.5*s,2*s,.8*s,'rgba(255,255,255,.6)');
+      circle(x-1.6*s,y-3*s,.4*s,'#6b6b7a'); circle(x+1.6*s,y-3*s,.4*s,'#6b6b7a'); break;
+  }
+  if (o.star && !o.got){ drawStar(x, y - 24*s + Math.sin(S.t*3+o.x*.01)*1.2*s, 3.2*s, '#ffd76a'); }
+}
+function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); ctx.fill(); }
+function drawStar(x,y,r,fill){
+  ctx.beginPath(); for (let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, rr = i%2? r*.48 : r; ctx.lineTo(x+Math.cos(a)*rr, y+Math.sin(a)*rr); }
+  ctx.closePath(); ctx.fillStyle=fill; ctx.fill(); ctx.lineWidth=r*.12; ctx.strokeStyle='#f5b942'; ctx.lineJoin='round'; ctx.stroke();
+}
+function bigText(text, x, y, size, color, alpha=1){
+  ctx.save(); ctx.globalAlpha=alpha; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font = `800 ${size}px "Baloo 2","Comic Sans MS","Arial Rounded MT Bold",system-ui,sans-serif`;
+  ctx.lineWidth = size*0.14; ctx.strokeStyle='#fff'; ctx.lineJoin='round'; ctx.strokeText(text,x,y);
+  ctx.fillStyle=color; ctx.fillText(text,x,y); ctx.restore();
+}
+
+// ---------- update ----------
+function update(dt){
+  S.t += dt;
+  const b = S.bunny;
+  if (S.mode === 'calib' && S.calib){
+    S.calib.t += dt;
+    const left = 3 - Math.floor(S.calib.t);
+    if (left !== S.calib.count && left > 0){ S.calib.count = left; sfx.tick(); }
+    if (S.calib.t >= 3) finishCalib();
+  }
+  const playing = S.mode === 'play';
+  const spd = playing ? S.speed : 0; // units per second (U)
+  S.scroll += spd*U*dt*(playing?1:0) + (S.mode==='menu'? 8*U*dt : 0);
+  // physics (units of U)
+  if (!b.onGround){ b.vy -= 210*dt; b.y += b.vy*dt; if (b.y <= 0){ b.y=0; b.vy=0; b.onGround=true; b.squash=0.18; } }
+  else if (S.mode==='menu') { b.y = Math.abs(Math.sin(S.t*2.2))*6; }
+  b.squash *= Math.pow(0.0005, dt); if (b.bump>0) b.bump = Math.max(0, b.bump-dt);
+  if (playing){
+    S.spawnIn -= dt;
+    if (S.spawnIn <= 0){
+      const type = OB_TYPES[Math.floor(Math.random()*OB_TYPES.length)];
+      S.obstacles.push({type, x: VW + 15*U, star: true, got:false, cued:false, hit:false, passed:false});
+      // gentle spacing in seconds; slower at start
+      S.spawnIn = Math.max(2.0, 4.2 - S.cleared*0.06) + Math.random()*1.2;
+    }
+    const bx = bunnyX();
+    for (const o of S.obstacles){
+      o.x -= spd*U*dt;
+      const dist = o.x - bx;
+      if (!o.cued && dist < 38*U && dist > 0){ o.cued=true; S.cueShown = 1.2; speak('jump'); }
+      // collision zone
+      if (!o.hit && !o.passed && Math.abs(dist) < 8*U){
+        if (b.y > 6){ // cleared it
+          if (!o.got){ o.got=true; S.stars++; S.goodStreak++; sfx.star(); updateParent();
+            for (let i=0;i<10;i++) S.particles.push({x:o.x, y:groundY-24*U, vx:(Math.random()-.5)*40, vy:(Math.random()-.2)*40, life:.8, c:['#ffd76a','#ffb3cf','#9fd6f5'][i%3], r:1.3});
+            S.floaters.push({text:'+1 ⭐', x:o.x, y:groundY-30*U, life:1.2});
+          }
+        } else if (Math.abs(dist) < 5*U){ // soft bump, no penalty
+          o.hit=true; b.bump=0.5; sfx.bump(); S.goodStreak = 0; S.speed = Math.max(16, S.speed - 1.5);
+        }
+      }
+      if (!o.passed && dist < -9*U){ o.passed = true; S.cleared++;
+        if (o.got){ S.speed = Math.min(34, S.speed + 0.6);
+          if (S.goodStreak > 0 && S.goodStreak % 5 === 0){ S.party = 2.5; sfx.party(); speak('great', true);
+            for (let i=0;i<40;i++) S.particles.push({x:VW/2, y:VH*0.35, vx:(Math.random()-.5)*120, vy:Math.random()*80, life:2, c:['#ffd76a','#ffb3cf','#9fd6f5','#b8e6a6','#d8c3ff'][i%5], r:1.6, confetti:true});
+          }
+        }
+      }
+    }
+    S.obstacles = S.obstacles.filter(o => o.x > -20*U);
+  }
+  for (const p of S.particles){ p.x += p.vx*U*dt*0.3; p.y -= p.vy*U*dt*0.3; p.vy -= 60*dt; p.life -= dt; }
+  S.particles = S.particles.filter(p => p.life > 0);
+  for (const f of S.floaters){ f.y -= 10*U*dt; f.life -= dt; }
+  S.floaters = S.floaters.filter(f => f.life > 0);
+  if (S.cueShown>0) S.cueShown -= dt; if (S.party>0) S.party -= dt;
+  if (S.banner){ S.banner.life -= dt; if (S.banner.life<=0) S.banner=null; }
+}
+
+function render(){
+  drawBackground();
+  for (const o of S.obstacles) drawObstacle(o);
+  drawBunny();
+  for (const p of S.particles){ ctx.globalAlpha=Math.min(1,p.life*2); if (p.confetti){ ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,p.r*U*1.4,p.r*U*.8); } else circle(p.x,p.y,p.r*U,p.c); }
+  ctx.globalAlpha=1;
+  for (const f of S.floaters) bigText(f.text, f.x, f.y, 6*U, '#f5a623', Math.min(1,f.life*2));
+  if (S.mode==='play' || S.mode==='calib'){
+    // star counter
+    drawStar(9*U+ (VW>VH?0:0), groundY + (VH-groundY)*0.45, 4.5*U, '#ffd76a');
+    bigText(String(S.stars), 18*U, groundY + (VH-groundY)*0.45, 8*U, '#f5a623');
+    // progress to next party: 5 dots
+    const n = S.goodStreak % 5, cx = VW/2;
+    for (let i=0;i<5;i++) circle(cx + (i-2)*5*U, max1(VH*0.08, 9*U), 1.8*U, i<n? '#ffd76a' : 'rgba(255,255,255,.8)');
+  }
+  if (S.mode==='play' && S.cueShown>0){
+    const a = Math.min(1, S.cueShown*3), sc = 1 + 0.05*Math.sin(S.t*6);
+    bigText(W().jump, VW/2, VH*0.3, 20*U*sc, '#ff7fa8', a);
+  }
+  if (S.party>0){ bigText(W().great, VW/2, VH*0.3, 18*U, '#7fc8f8', Math.min(1,S.party)); }
+  if (S.mode==='calib' && S.calib){
+    bigText(W().still, VW/2, VH*0.26, 11*U, '#7fc8f8');
+    bigText(String(S.calib.count), VW/2, VH*0.45, 22*U, '#ff7fa8');
+    if (!P.seen) bigText(W().step, VW/2, VH*0.6, 4.5*U, '#8a6f7a');
+  }
+  if (S.banner){ bigText(S.banner.text, VW/2, VH*0.3, (S.banner.small?5:18)*U, '#8fd694', Math.min(1,S.banner.life*2)); }
+}
+function max1(a,b){ return Math.max(a,b); }
+
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(0.05, (now - last)/1000); last = now;
+  update(dt); render(); requestAnimationFrame(loop);
+}
+updateToggles(); applyLang();
+requestAnimationFrame(loop);
+
+// test hook: ?demo=tap starts the tap game (used for screenshots)
+if (qs.get('demo') === 'tap') { startPlay(false); window.__S = S; }
+window.__bunny = {S, jump};
+})();
+</script>
+</body>
+</html>
