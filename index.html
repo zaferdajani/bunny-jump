@@ -22,6 +22,18 @@
   .big .ico{font-size:min(12vmin,80px);line-height:1}
   #btnTap{background:#7fc8f8}
   #btnReal{background:#8fd694}
+  #btnSay{background:#f6b26b}
+  .pbtns{display:flex;gap:1vmin;margin-top:.8vmin;flex-wrap:wrap}
+  .pb{border:none;border-radius:2vmin;background:#eef0f7;color:#6b6b8a;font:inherit;font-weight:800;font-size:min(3.2vmin,17px);
+    min-height:min(8vmin,44px);min-width:min(8vmin,44px);padding:0 1.6vmin;cursor:pointer}
+  .pb.on{background:#7fc8f8;color:#fff}
+  #mic{position:fixed;right:1.5vmin;bottom:max(1.5vmin,env(safe-area-inset-bottom));z-index:15;background:rgba(255,255,255,.85);
+    border-radius:3vmin;padding:1.2vmin 1.6vmin;display:flex;align-items:center;gap:1.2vmin;box-shadow:0 1vmin 3vmin rgba(0,0,0,.1)}
+  #micIco{font-size:min(7vmin,40px);transition:transform .1s}
+  #micBar{position:relative;width:min(28vmin,180px);height:min(4vmin,24px);background:#eef0f7;border-radius:2vmin;overflow:hidden}
+  #micFill{position:absolute;left:0;top:0;bottom:0;width:0;background:#8fd694;border-radius:2vmin}
+  #micThr{position:absolute;top:0;bottom:0;width:3px;background:#ff7fa8}
+  #micWord{font-size:min(3vmin,16px);color:#6b6b8a;font-weight:800;max-width:min(30vmin,190px)}
   .topbar{position:fixed;top:max(1.5vmin,env(safe-area-inset-top));right:1.5vmin;display:flex;gap:1.5vmin;z-index:20}
   .small{border:none;border-radius:3vmin;background:rgba(255,255,255,.85);font:inherit;font-weight:800;color:#6b6b8a;
     font-size:min(4.2vmin,26px);min-width:12vmin;min-height:12vmin;padding:0 2vmin;cursor:pointer;box-shadow:0 .6vmin 0 rgba(0,0,0,.08)}
@@ -49,18 +61,23 @@
   <button class="small" id="btnSound" aria-label="sound">🔊</button>
 </div>
 <button class="small hidden" id="home" aria-label="home">🏠</button>
-<div id="parent">Jumps: <span id="pJumps">0</span> · Stars: <span id="pStars">0</span><br><span id="pMode">—</span></div>
+<div id="parent"><span id="pJL">Jumps</span>: <span id="pJumps">0</span> · <span id="pSL">Stars</span>: <span id="pStars">0</span><br><span id="pMode"></span>
+  <div class="pbtns" id="speedBtns"><button class="pb" data-sp="slow">🐢</button><button class="pb" data-sp="normal">🐇</button><button class="pb" data-sp="fast">🚀</button></div>
+  <div class="pbtns hidden" id="micBtns"><button class="pb" id="micAny">any sound</button><button class="pb" id="micWordBtn">word “jump”</button><button class="pb" id="micSens">ear: mid</button></div>
+</div>
 
 <div class="screen" id="start">
   <h1 id="title">Bunny Jump</h1>
   <div class="btns">
     <button class="big" id="btnTap"><span class="ico">👆</span><span id="lblTap">TAP</span></button>
+    <button class="big" id="btnSay"><span class="ico">🗣️</span><span id="lblSay">SAY JUMP</span></button>
     <button class="big" id="btnReal"><span class="ico">🦘</span><span id="lblReal">REAL JUMP</span></button>
   </div>
   <div class="sub" id="startSub">Grown-up: “Real Jump” uses the camera. Video stays on this device.</div>
 </div>
 
 <div id="msg" class="hidden"><div id="msgText"></div><button class="big" id="msgBtn" style="min-height:14vmin;background:#7fc8f8">OK</button></div>
+<div id="mic" class="hidden"><span id="micIco">👂</span><div><div id="micBar"><div id="micFill"></div><div id="micThr"></div></div><div id="micWord"></div></div></div>
 <div id="cam" class="hidden"><div id="camDot"></div><video id="video" playsinline muted autoplay></video><canvas id="camOverlay"></canvas></div>
 
 <script>
@@ -68,12 +85,14 @@
 'use strict';
 // ---------- words ----------
 const WORDS = {
-  en:{title:'Bunny Jump',tap:'TAP',real:'REAL JUMP',jump:'JUMP!',great:'GREAT!',yay:'YAY!',still:'STAND STILL',ready:'READY',go:'GO!',
-      sub:'Grown-up: “Real Jump” uses the camera. Video stays on this device.',
+  en:{title:'Bunny Jump',tap:'TAP',real:'REAL JUMP',say:'SAY JUMP',modeSay:'Mode: say jump (tap also works)',micFail:'The microphone did not start. Let’s play with TAP!',micLoading:'Getting the microphone ready…',
+      slow:'slow',normal:'normal',fast:'fast',any:'any sound',word:'word “jump”',ear:'ear',low:'low',mid:'mid',high:'high',noWord:'Word mode is not available here. Using any sound.',wordNote:'word mode uses the phone’s speech service',jump:'JUMP!',great:'GREAT!',yay:'YAY!',still:'STAND STILL',ready:'READY',go:'GO!',
+      sub:'Grown-up: “Say Jump” uses the microphone, “Real Jump” uses the camera. Sound and video stay on this device.',
       camFail:'The camera did not start. Let’s play with TAP!', loading:'Getting the camera ready…',
       step:'Step back so your whole body is in the camera', jumps:'Jumps', stars:'Stars', modeTap:'Mode: tap', modeReal:'Mode: real jump (tap also works)', speak:{jump:'Jump!',great:'Great jumping!',go:'Go!',still:'Stand still'}},
-  ar:{title:'قفز الأرنب',tap:'اضغط',real:'اقفز حقيقي',jump:'!اقفز',great:'!رائع',yay:'!يااي',still:'قف ثابتاً',ready:'استعد',go:'!انطلق',
-      sub:'للأهل: «اقفز حقيقي» يستخدم الكاميرا. الفيديو يبقى على هذا الجهاز.',
+  ar:{title:'قفز الأرنب',tap:'اضغط',real:'اقفز حقيقي',say:'قل اقفز',modeSay:'الوضع: قل اقفز (الضغط يعمل أيضاً)',micFail:'لم يعمل الميكروفون. لنلعب بالضغط!',micLoading:'نجهّز الميكروفون…',
+      slow:'بطيء',normal:'عادي',fast:'سريع',any:'أي صوت',word:'كلمة «اقفز»',ear:'الأذن',low:'منخفض',mid:'متوسط',high:'عالٍ',noWord:'وضع الكلمة غير متاح هنا. نستخدم أي صوت.',wordNote:'وضع الكلمة يستخدم خدمة الكلام في الهاتف',jump:'!اقفز',great:'!رائع',yay:'!يااي',still:'قف ثابتاً',ready:'استعد',go:'!انطلق',
+      sub:'للأهل: «قل اقفز» يستخدم الميكروفون و«اقفز حقيقي» يستخدم الكاميرا. الصوت والفيديو يبقيان على هذا الجهاز.',
       camFail:'لم تعمل الكاميرا. لنلعب بالضغط!', loading:'نجهّز الكاميرا…',
       step:'ارجع للخلف حتى يظهر جسمك كله', jumps:'قفزات', stars:'نجوم', modeTap:'الوضع: ضغط', modeReal:'الوضع: قفز حقيقي (الضغط يعمل أيضاً)', speak:{jump:'اقفز',great:'قفز رائع',go:'انطلق',still:'قف ثابتاً'}}
 };
@@ -86,7 +105,10 @@ const W = () => WORDS[lang];
 
 function applyLang(){
   $('btnLang').textContent = lang === 'en' ? 'EN' : 'ع';
-  $('title').textContent = W().title; $('lblTap').textContent = W().tap; $('lblReal').textContent = W().real;
+  $('title').textContent = W().title; $('lblTap').textContent = W().tap; $('lblReal').textContent = W().real; $('lblSay').textContent = W().say;
+  document.querySelectorAll('#speedBtns .pb').forEach(b => b.textContent = ({slow:'🐢 ',normal:'🐇 ',fast:'🚀 '})[b.dataset.sp] + W()[b.dataset.sp]);
+  $('micAny').textContent = W().any; $('micWordBtn').textContent = W().word; $('micSens').textContent = W().ear + ': ' + W()[MIC.sens];
+  if (typeof recog !== 'undefined' && recog) { stopRecog(); if (MIC.on && MIC.mode==='word') startRecog(); }
   $('startSub').textContent = W().sub; document.documentElement.dir = 'ltr';
   updateParent();
 }
@@ -97,6 +119,8 @@ function updateToggles(){
 
 // ---------- audio (soft, quiet) ----------
 let ac = null, master = null;
+const MIC = {on:false, mode: localStorage.getItem('bj_micmode') || 'any', sens: localStorage.getItem('bj_micsens') || 'mid',
+  quietUntil:0, speaking:false, floor:0.01, level:0, armed:true, lastJump:0, belowSince:0, stream:null, analyser:null, buf:null, src:null};
 function audio(){
   if (!ac) { try { ac = new (window.AudioContext||window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.18; master.connect(ac.destination);} catch(e){ ac=null; } }
   if (ac && ac.state === 'suspended') ac.resume();
@@ -109,6 +133,7 @@ function tone(freq, dur, type='sine', when=0, vol=1, slideTo=null){
   if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+  MIC.quietUntil = Math.max(MIC.quietUntil, performance.now() + (when + dur)*1000 + 120);
 }
 const sfx = {
   jump(){ tone(420, .22, 'sine', 0, .8, 760); },
@@ -120,9 +145,15 @@ const sfx = {
 let lastSpeak = 0;
 function speak(key, force){
   if (!voiceOn || !('speechSynthesis' in window)) return;
+  if (MIC.on && key === 'jump') return; // in Say Jump mode the child says it; the game only shows the word
   const now = performance.now(); if (!force && now - lastSpeak < 1500) return; lastSpeak = now;
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(W().speak[key]);
-    u.lang = lang === 'ar' ? 'ar-SA' : 'en-US'; u.rate = 0.9; u.pitch = 1.25; u.volume = 0.9; speechSynthesis.speak(u); } catch(e){}
+    u.lang = lang === 'ar' ? 'ar-SA' : 'en-US'; u.rate = 0.9; u.pitch = 1.25; u.volume = 0.9;
+    // do not let the game's own voice make the bunny jump
+    MIC.quietUntil = Math.max(MIC.quietUntil, now + 300);
+    u.onstart = () => { MIC.speaking = true; clearTimeout(MIC.spkT); MIC.spkT = setTimeout(() => MIC.speaking = false, 2500); };
+    u.onend = u.onerror = () => { MIC.speaking = false; MIC.quietUntil = Math.max(MIC.quietUntil, performance.now() + 250); };
+    speechSynthesis.speak(u); } catch(e){}
 }
 
 // ---------- canvas ----------
@@ -143,15 +174,26 @@ const S = {
   real:false, calib:null, banner:null
 };
 const OB_TYPES = ['log','puddle','flower','mushroom','rock'];
+// speed presets: start speed, max speed, gap between things (seconds): base, minimum, random extra
+const SPEEDS = {
+  slow:   {start:18, max:32, gap:4.2, minGap:2.4, rnd:1.2},
+  normal: {start:27, max:42, gap:3.0, minGap:1.7, rnd:0.9},
+  fast:   {start:35, max:52, gap:2.4, minGap:1.35, rnd:0.7}
+};
+let speedName = localStorage.getItem('bj_speed') || 'normal'; if (!SPEEDS[speedName]) speedName='normal';
+const SP = () => SPEEDS[speedName];
 
 function resetGame(){
-  S.t=0; S.speed=18; S.obstacles=[]; S.particles=[]; S.floaters=[]; S.spawnIn=2.2; S.goodStreak=0; S.party=0; S.cleared=0;
+  S.t=0; S.speed=SP().start; S.obstacles=[]; S.particles=[]; S.floaters=[]; S.spawnIn=2.2; S.goodStreak=0; S.party=0; S.cleared=0;
   S.bunny.y=0; S.bunny.vy=0; S.bunny.onGround=true;
 }
 function updateParent(){
   $('pJumps').textContent = S.jumps; $('pStars').textContent = S.stars;
-  $('parent').firstChild.textContent = W().jumps + ': ';
-  $('pMode').textContent = S.mode==='menu' ? '' : (S.real ? W().modeReal : W().modeTap);
+  $('pJL').textContent = W().jumps; $('pSL').textContent = W().stars;
+  $('pMode').textContent = S.mode==='menu' ? '' : (S.real ? W().modeReal : MIC.on ? W().modeSay : W().modeTap);
+  document.querySelectorAll('#speedBtns .pb').forEach(b => b.classList.toggle('on', b.dataset.sp === speedName));
+  $('micBtns').classList.toggle('hidden', !MIC.on);
+  $('micAny').classList.toggle('on', MIC.mode==='any'); $('micWordBtn').classList.toggle('on', MIC.mode==='word');
 }
 
 function jump(source){
@@ -179,6 +221,12 @@ $('btnVoice').onclick = () => { voiceOn = !voiceOn; localStorage.setItem('bj_voi
 $('btnLang').onclick = () => { lang = lang==='en'?'ar':'en'; localStorage.setItem('bj_lang', lang); applyLang(); };
 $('btnTap').onclick = () => { audio(); startPlay(false); };
 $('btnReal').onclick = () => { audio(); startReal(); };
+$('btnSay').onclick = () => { audio(); startSay(); };
+document.querySelectorAll('#speedBtns .pb').forEach(b => b.onclick = () => { speedName = b.dataset.sp; localStorage.setItem('bj_speed', speedName);
+  S.speed = Math.min(Math.max(SP().start, S.speed), SP().max); if (speedName==='slow') S.speed = SP().start; updateParent(); });
+$('micAny').onclick = () => setMicMode('any');
+$('micWordBtn').onclick = () => setMicMode('word');
+$('micSens').onclick = () => { MIC.sens = {low:'mid', mid:'high', high:'low'}[MIC.sens]; localStorage.setItem('bj_micsens', MIC.sens); applyLang(); };
 $('home').onclick = () => goMenu();
 $('msgBtn').onclick = () => { $('msg').classList.add('hidden'); if (msgCb) { const c=msgCb; msgCb=null; c(); } };
 let msgCb = null;
@@ -186,7 +234,7 @@ function showMsg(text, cb, btn=true){ $('msgText').textContent = text; $('msgBtn
 function hideMsg(){ $('msg').classList.add('hidden'); msgCb = null; }
 
 function goMenu(){
-  S.mode='menu'; S.real=false; stopCamera(); hideMsg();
+  S.mode='menu'; S.real=false; stopCamera(); stopMic(); hideMsg();
   $('start').classList.remove('hidden'); $('home').classList.add('hidden'); updateParent();
 }
 function startPlay(real){
@@ -281,6 +329,92 @@ function drawCamOverlay(lm){
   if (!lm) return; x.fillStyle = '#ffd1e0';
   [0,11,12,23,24,25,26,27,28].forEach(i => { x.beginPath(); x.arc(lm[i].x*160, lm[i].y*120, 3, 0, 7); x.fill(); });
 }
+
+// ---------- microphone: "say jump" ----------
+// Thresholds on RMS loudness (0..1). Adaptive: must also be well above the room's background noise.
+const SENS = {low:{abs:0.10, k:6}, mid:{abs:0.05, k:4}, high:{abs:0.025, k:3}};
+let micLoop = null, recog = null, recogWanted = false;
+async function startSay(){
+  $('start').classList.add('hidden'); $('home').classList.remove('hidden');
+  showMsg(W().micLoading, null, false);
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no mic api');
+    MIC.stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:false, autoGainControl:false}, video:false});
+    const a = audio(); if (!a) throw new Error('no audio');
+    MIC.src = a.createMediaStreamSource(MIC.stream); MIC.analyser = a.createAnalyser(); MIC.analyser.fftSize = 512; MIC.analyser.smoothingTimeConstant = 0;
+    MIC.buf = new Float32Array(MIC.analyser.fftSize); MIC.src.connect(MIC.analyser);
+    MIC.on = true; MIC.floor = 0.01; MIC.armed = true;
+    hideMsg(); $('mic').classList.remove('hidden');
+    startPlay(false);
+    if (MIC.mode === 'word') startRecog();
+    micTick();
+  } catch(err){
+    console.warn('Say jump unavailable:', err); stopMic();
+    showMsg(W().micFail, () => startPlay(false));
+  }
+}
+function stopMic(){
+  MIC.on = false; if (micLoop) clearInterval(micLoop); micLoop = null; stopRecog();
+  try { MIC.src && MIC.src.disconnect(); } catch(e){}
+  if (MIC.stream) MIC.stream.getTracks().forEach(t => t.stop()); MIC.stream = null; MIC.src = null; MIC.analyser = null;
+  $('mic').classList.add('hidden'); updateParent();
+}
+function micTick(){
+  // ~every 16 ms (setInterval keeps running even if frames are slow)
+  micLoop = setInterval(() => {
+    if (!MIC.analyser) return;
+    MIC.analyser.getFloatTimeDomainData(MIC.buf);
+    let sum = 0; for (let i=0;i<MIC.buf.length;i++) sum += MIC.buf[i]*MIC.buf[i];
+    const rms = Math.sqrt(sum / MIC.buf.length), now = performance.now(), cfg = SENS[MIC.sens];
+    MIC.level = rms;
+    const thr = Math.max(cfg.abs, MIC.floor * cfg.k);
+    const quiet = now < MIC.quietUntil || MIC.speaking;
+    if (rms < thr * 0.6) { // background noise: follow it slowly
+      MIC.floor += (rms - MIC.floor) * 0.02;
+      if (!MIC.armed) { if (!MIC.belowSince) MIC.belowSince = now; if (now - MIC.belowSince > 120) MIC.armed = true; }
+    } else MIC.belowSince = 0;
+    if (MIC.mode === 'any' && MIC.armed && !quiet && rms > thr && now - MIC.lastJump > 450) {
+      MIC.armed = false; MIC.lastJump = now; micJump();
+    }
+    // meter
+    $('micFill').style.width = Math.min(100, rms / (thr*2) * 100) + '%';
+    $('micThr').style.left = '50%';
+    $('micFill').style.background = quiet ? '#d9d9e6' : rms > thr ? '#ff9ec0' : '#8fd694';
+  }, 16);
+}
+function micJump(){ $('micIco').style.transform = 'scale(1.35)'; setTimeout(() => $('micIco').style.transform = '', 180); jump('voice'); }
+function setMicMode(m){
+  MIC.mode = m; localStorage.setItem('bj_micmode', m);
+  if (m === 'word') startRecog(); else { stopRecog(); $('micWord').textContent = ''; }
+  updateParent();
+}
+const WORD_RE = /(jump|jum|junp|jamp|chump|dump|نط|اقفز|قفز|نُط)/i;
+function startRecog(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { MIC.mode = 'any'; $('micWord').textContent = W().noWord; updateParent(); return; }
+  stopRecog(); recogWanted = true;
+  try {
+    recog = new SR(); recog.continuous = true; recog.interimResults = true; recog.lang = lang === 'ar' ? 'ar-JO' : 'en-US'; recog.maxAlternatives = 3;
+    let lastIdx = -1, lastLen = 0;
+    recog.onresult = e => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        let txt = ''; for (let k=0;k<e.results[i].length;k++) txt += ' ' + e.results[i][k].transcript;
+        $('micWord').textContent = '“' + e.results[i][0].transcript.trim().slice(-24) + '”';
+        // count each new occurrence of the word once
+        const n = (txt.match(new RegExp(WORD_RE.source, 'gi')) || []).length / Math.max(1, e.results[i].length);
+        const prev = i === lastIdx ? lastLen : 0;
+        if (Math.ceil(n) > prev && performance.now() - MIC.lastJump > 450 && !MIC.speaking) { MIC.lastJump = performance.now(); micJump(); }
+        lastIdx = i; lastLen = Math.max(prev, Math.ceil(n));
+        if (e.results[i].isFinal) { lastIdx = -1; lastLen = 0; }
+      }
+    };
+    recog.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { recogWanted = false; MIC.mode='any'; $('micWord').textContent = W().noWord; updateParent(); } };
+    recog.onend = () => { if (recogWanted && MIC.on && MIC.mode === 'word') setTimeout(() => { try { recog && recog.start(); } catch(e){} }, 200); };
+    recog.start();
+    $('micWord').textContent = W().wordNote;
+  } catch(e){ MIC.mode = 'any'; $('micWord').textContent = W().noWord; updateParent(); }
+}
+function stopRecog(){ recogWanted = false; if (recog) { try { recog.onend = null; recog.abort(); } catch(e){} } recog = null; }
 
 // ---------- drawing helpers ----------
 function circle(x,y,r,fill){ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=fill; ctx.fill(); }
@@ -408,13 +542,13 @@ function update(dt){
       const type = OB_TYPES[Math.floor(Math.random()*OB_TYPES.length)];
       S.obstacles.push({type, x: VW + 15*U, star: true, got:false, cued:false, hit:false, passed:false});
       // gentle spacing in seconds; slower at start
-      S.spawnIn = Math.max(2.0, 4.2 - S.cleared*0.06) + Math.random()*1.2;
+      S.spawnIn = Math.max(SP().minGap, SP().gap - S.stars*0.04) + Math.random()*SP().rnd;
     }
     const bx = bunnyX();
     for (const o of S.obstacles){
       o.x -= spd*U*dt;
       const dist = o.x - bx;
-      if (!o.cued && dist < 38*U && dist > 0){ o.cued=true; S.cueShown = 1.2; speak('jump'); }
+      if (!o.cued && dist < (14 + S.speed*1.0)*U && dist > 0){ o.cued=true; S.cueShown = 1.2; speak('jump'); }
       // collision zone
       if (!o.hit && !o.passed && Math.abs(dist) < 8*U){
         if (b.y > 6){ // cleared it
@@ -422,12 +556,12 @@ function update(dt){
             for (let i=0;i<10;i++) S.particles.push({x:o.x, y:groundY-24*U, vx:(Math.random()-.5)*40, vy:(Math.random()-.2)*40, life:.8, c:['#ffd76a','#ffb3cf','#9fd6f5'][i%3], r:1.3});
             S.floaters.push({text:'+1 ⭐', x:o.x, y:groundY-30*U, life:1.2});
           }
-        } else if (Math.abs(dist) < 5*U){ // soft bump, no penalty
-          o.hit=true; b.bump=0.5; sfx.bump(); S.goodStreak = 0; S.speed = Math.max(16, S.speed - 1.5);
+        } else if (!o.got && Math.abs(dist) < 5*U){ // soft bump, no penalty
+          o.hit=true; b.bump=0.5; sfx.bump(); S.goodStreak = 0; S.speed = Math.max(SP().start*0.85, S.speed - 1.5);
         }
       }
       if (!o.passed && dist < -9*U){ o.passed = true; S.cleared++;
-        if (o.got){ S.speed = Math.min(34, S.speed + 0.6);
+        if (o.got){ S.speed = Math.min(SP().max, S.speed + 0.5);
           if (S.goodStreak > 0 && S.goodStreak % 5 === 0){ S.party = 2.5; sfx.party(); speak('great', true);
             for (let i=0;i<40;i++) S.particles.push({x:VW/2, y:VH*0.35, vx:(Math.random()-.5)*120, vy:Math.random()*80, life:2, c:['#ffd76a','#ffb3cf','#9fd6f5','#b8e6a6','#d8c3ff'][i%5], r:1.6, confetti:true});
           }
@@ -453,8 +587,8 @@ function render(){
   for (const f of S.floaters) bigText(f.text, f.x, f.y, 6*U, '#f5a623', Math.min(1,f.life*2));
   if (S.mode==='play' || S.mode==='calib'){
     // star counter
-    drawStar(9*U+ (VW>VH?0:0), groundY + (VH-groundY)*0.45, 4.5*U, '#ffd76a');
-    bigText(String(S.stars), 18*U, groundY + (VH-groundY)*0.45, 8*U, '#f5a623');
+    drawStar(VW/2 - 5*U, max1(VH*0.08, 9*U) + 8*U, 4*U, '#ffd76a');
+    bigText(String(S.stars), VW/2 + 4*U, max1(VH*0.08, 9*U) + 8*U, 7*U, '#f5a623');
     // progress to next party: 5 dots
     const n = S.goodStreak % 5, cx = VW/2;
     for (let i=0;i<5;i++) circle(cx + (i-2)*5*U, max1(VH*0.08, 9*U), 1.8*U, i<n? '#ffd76a' : 'rgba(255,255,255,.8)');
@@ -483,7 +617,7 @@ requestAnimationFrame(loop);
 
 // test hook: ?demo=tap starts the tap game (used for screenshots)
 if (qs.get('demo') === 'tap') { startPlay(false); window.__S = S; }
-window.__bunny = {S, jump};
+window.__bunny = {S, jump, MIC, setSpeed: n => { speedName = n; updateParent(); }};
 })();
 </script>
 </body>
